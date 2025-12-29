@@ -1,0 +1,1337 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>AIボイスチャットデモ</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1020;
+      color: #f5f5f5;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+
+    header {
+      padding: 8px 16px;
+      background: #141a33;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+      z-index: 10;
+    }
+
+
+    header h1 {
+      font-size: 16px;
+      margin: 0;
+    }
+
+
+    .header-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+
+    button {
+      cursor: pointer;
+      border-radius: 999px;
+      border: none;
+      padding: 6px 12px;
+      font-size: 13px;
+      background: #2a3460;
+      color: #f5f5f5;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+
+    button:hover {
+      background: #3a4580;
+    }
+
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+
+    button[disabled] {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      overflow: hidden;
+    }
+
+
+    /* 左側：ビジュアル＋会話 */
+    .left-panel {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+
+
+    .center-visual {
+      flex: 0 0 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+
+    .sphere-container {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+
+    .sphere {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 20%, #6ecbff, #3040c0 60%, #050816 100%);
+      box-shadow:
+        0 0 20px rgba(110, 203, 255, 0.5),
+        0 0 40px rgba(80, 120, 255, 0.6);
+      transition: box-shadow 0.3s, transform 0.3s, background 0.4s;
+    }
+
+
+    .sphere.listening {
+      box-shadow:
+        0 0 25px rgba(92, 193, 255, 0.8),
+        0 0 55px rgba(80, 150, 255, 0.9);
+      transform: scale(1.04);
+      background: radial-gradient(circle at 30% 20%, #9de3ff, #2f8dff 65%, #040715 100%);
+      animation: breathing-blue 2s ease-in-out infinite;
+    }
+
+
+    .sphere.speaking {
+      animation: speaking-pulse 1.6s ease-in-out infinite;
+      background: radial-gradient(circle at 30% 20%, #ffe08a, #ff6f91 50%, #7a5fff 80%);
+      box-shadow:
+        0 0 28px rgba(255, 176, 103, 0.9),
+        0 0 60px rgba(150, 95, 255, 0.9);
+      transform: scale(1.07);
+    }
+
+
+    @keyframes breathing-blue {
+      0% { transform: scale(1.02); }
+      50% { transform: scale(1.07); }
+      100% { transform: scale(1.02); }
+    }
+
+
+    @keyframes speaking-pulse {
+      0% {
+        box-shadow:
+          0 0 15px rgba(255, 200, 120, 0.7),
+          0 0 30px rgba(255, 120, 160, 0.7);
+      }
+      50% {
+        box-shadow:
+          0 0 30px rgba(255, 230, 160, 1),
+          0 0 70px rgba(150, 120, 255, 1);
+      }
+      100% {
+        box-shadow:
+          0 0 18px rgba(255, 190, 130, 0.8),
+          0 0 36px rgba(255, 140, 180, 0.8);
+      }
+    }
+
+
+    .ring {
+      position: absolute;
+      bottom: 6px;
+      width: 130%;
+      height: 28px;
+      border-radius: 999px;
+      box-sizing: border-box;
+      border: 2px solid rgba(120, 140, 255, 0.4);
+      background: radial-gradient(ellipse at center, rgba(120, 140, 255, 0.25), transparent 70%);
+      filter: blur(0.3px);
+      transition: border-color 0.3s, box-shadow 0.3s, background 0.3s, opacity 0.3s;
+      opacity: 0.85;
+    }
+
+
+    .ring.listening {
+      border-color: rgba(120, 190, 255, 0.9);
+      background: radial-gradient(ellipse at center, rgba(120, 190, 255, 0.55), transparent 70%);
+      box-shadow:
+        0 0 12px rgba(120, 190, 255, 0.8),
+        0 0 20px rgba(80, 160, 255, 0.7);
+    }
+
+
+    .ring.speaking {
+      border-color: rgba(255, 200, 120, 0.9);
+      background: radial-gradient(ellipse at center, rgba(255, 200, 120, 0.7), transparent 70%);
+      box-shadow:
+        0 0 12px rgba(255, 200, 140, 0.9),
+        0 0 24px rgba(255, 140, 180, 0.8);
+    }
+
+
+    .status-text {
+      font-size: 13px;
+      opacity: 0.8;
+    }
+
+
+    .voice-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+
+    /* チャット表示エリア */
+    .chat-window {
+      flex: 1;
+      background: rgba(12, 18, 40, 0.9);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 8px;
+    }
+
+
+    .message {
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+
+    .message.user {
+      text-align: right;
+    }
+
+
+    .message.ai {
+      text-align: left;
+    }
+
+
+    .message .label {
+      font-weight: bold;
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+
+    .message .bubble {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      max-width: 80%;
+      text-align: left;
+    }
+
+
+    .message.user .bubble {
+      background: linear-gradient(135deg, #3f6cff, #7f7fff);
+      color: #fdfdfd;
+    }
+
+
+    .message.ai .bubble {
+      background: rgba(255,255,255,0.06);
+      color: #f5f5f5;
+    }
+
+
+    .chat-input-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+
+    .chat-input-row input[type="text"] {
+      flex: 1;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(0,0,0,0.35);
+      color: #f5f5f5;
+      padding: 6px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+
+
+    .chat-input-row input[type="text"]:focus {
+      border-color: #6f8bff;
+    }
+
+
+    /* 右側：開発者モード */
+    .right-panel {
+      flex: 1;
+      padding: 16px;
+      border-left: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #070a18;
+    }
+
+
+    .dev-locked {
+      font-size: 13px;
+      opacity: 0.8;
+    }
+
+
+    .dev-section {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+    }
+
+
+    .dev-section.active {
+      display: flex;
+    }
+
+
+    .dev-group {
+      border-radius: 10px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 8px;
+      font-size: 12px;
+    }
+
+
+    .dev-group h2 {
+      margin: 0 0 6px;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+
+    .dev-group label {
+      display: block;
+      font-size: 11px;
+      margin-bottom: 2px;
+      opacity: 0.85;
+    }
+
+
+    .dev-group input[type="text"],
+    .dev-group textarea,
+    .dev-group input[type="password"] {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(0,0,0,0.4);
+      color: #f5f5f5;
+      padding: 5px 8px;
+      font-size: 12px;
+      outline: none;
+      margin-bottom: 4px;
+    }
+
+
+    .dev-group textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+
+    .dev-group input:focus,
+    .dev-group textarea:focus {
+      border-color: #7693ff;
+    }
+
+
+    .dev-group .btn-row {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+
+    .dev-group .small {
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+
+    .dev-learned-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+
+    .dev-learned-header h2 {
+      margin: 0;
+    }
+
+
+    .dev-learned-list {
+      flex: 1;
+      overflow-y: auto;
+      max-height: 200px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 6px;
+      background: rgba(0,0,0,0.35);
+    }
+
+
+    .learned-item {
+      border-radius: 6px;
+      padding: 4px 6px;
+      margin-bottom: 4px;
+      background: rgba(255,255,255,0.03);
+      font-size: 11px;
+    }
+
+
+    .learned-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+
+    .learned-item-keyword {
+      font-weight: bold;
+      opacity: 0.9;
+    }
+
+
+    .learned-item button {
+      font-size: 10px;
+      padding: 3px 6px;
+      border-radius: 999px;
+    }
+
+
+    .learned-item-answer {
+      margin-top: 2px;
+      opacity: 0.85;
+    }
+
+
+    .dev-bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+
+
+    .dev-bottom-row .left-buttons {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+
+    .dev-bottom-row .right-buttons {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+
+    .dev-bottom-row button {
+      font-size: 11px;
+      padding: 4px 10px;
+    }
+
+
+    .dev-data-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+
+    .dev-data-panel.active {
+      display: flex;
+    }
+
+
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      background: rgba(255,255,255,0.12);
+      opacity: 0.9;
+    }
+
+
+    .dev-error {
+      color: #ff9b9b;
+      font-size: 11px;
+    }
+
+
+    .dev-ok {
+      color: #9bffb5;
+      font-size: 11px;
+    }
+
+
+    /* スクロールバーの少しだけカスタム */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.2);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>AIボイスチャット（ローカルデモ）</h1>
+  <div class="header-buttons">
+    <button id="devModeToggleBtn">開発者モード</button>
+  </div>
+</header>
+
+
+<main>
+  <section class="left-panel">
+    <div class="center-visual">
+      <div class="sphere-container">
+        <div id="sphere" class="sphere"></div>
+        <div id="ring" class="ring"></div>
+      </div>
+      <div id="statusText" class="status-text">待機中</div>
+      <div class="voice-buttons">
+        <button id="startVoiceBtn">ボイスチャット開始</button>
+        <button id="stopVoiceBtn" disabled>停止</button>
+      </div>
+    </div>
+
+
+    <div class="chat-window">
+      <div id="chatLog" class="chat-log"></div>
+      <div class="chat-input-row">
+        <input type="text" id="textInput" placeholder="テキストでも話しかけられます…" autocomplete="off">
+        <button id="sendTextBtn">送信</button>
+      </div>
+    </div>
+  </section>
+
+
+  <aside class="right-panel">
+    <!-- ロック画面 -->
+    <div id="devLockedView">
+      <div class="dev-locked">
+        開発者モードボタンを押すと、管理者IDを入力して学習データを編集できます。<br>
+        （この画面では詳細は非表示です）
+      </div>
+    </div>
+
+
+    <!-- 開発者モード本体 -->
+    <div id="devSection" class="dev-section">
+      <div class="dev-group" id="devLoginGroup">
+        <h2>開発者ログイン</h2>
+        <label for="devPasswordInput">管理者IDを入力：</label>
+        <input type="password" id="devPasswordInput" placeholder="管理者ID">
+        <div class="dev-group btn-row">
+          <button id="devLoginBtn">ログイン</button>
+        </div>
+        <div id="devLoginMessage" class="small"></div>
+        <div class="small">※ 管理者IDはローカルHTML内に固定されています。</div>
+      </div>
+
+
+      <div id="devMainContent" style="display:none; flex:1; display:flex; flex-direction:column; gap:8px;">
+        <div class="dev-group">
+          <h2>学習させる</h2>
+          <label for="learnKeyInput">キーワード（例：[フトアゴヒゲトカゲ]）</label>
+          <input type="text" id="learnKeyInput" placeholder="[フトアゴヒゲトカゲ]">
+          <label for="learnValueInput">説明文（例：フトアゴヒゲトカゲとは爬虫類有鱗目アガマ科…）</label>
+          <textarea id="learnValueInput" placeholder="説明や定義、特徴などを入力してください"></textarea>
+          <div class="btn-row">
+            <button id="learnClearBtn">入力クリア</button>
+            <button id="learnOkBtn">OK（学習）</button>
+          </div>
+          <div id="learnStatus" class="small"></div>
+          <div class="small">・同じキーワードがある場合は上書きします。<br>
+            ・Wikipediaの情報よりも、ここで学習させた情報を優先して使います。</div>
+        </div>
+
+
+        <div class="dev-group dev-data-panel" id="devDataPanel">
+          <div class="dev-learned-header">
+            <h2>学習させたこと一覧</h2>
+            <span class="badge" id="learnedCountBadge">0件</span>
+          </div>
+          <div id="learnedList" class="dev-learned-list"></div>
+        </div>
+
+
+        <div class="dev-bottom-row">
+          <div class="left-buttons">
+            <button id="showDataBtn">データ</button>
+          </div>
+          <div class="right-buttons">
+            <button id="clearAllDataBtn">全データ削除</button>
+            <button id="devBackBtn">戻る（使用モード）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+
+<script>
+  // ====== 固定設定 ======
+  const ADMIN_ID = "kP9#vX2m!Lq7";
+
+
+  // Wikipedia API（日本語）
+  // 入力テキスト全体をとりあえずタイトルとして投げる簡易実装
+  const WIKIPEDIA_SUMMARY_ENDPOINT = "https://ja.wikipedia.org/api/rest_v1/page/summary/";
+
+
+  // 気象庁 岡山県（予報区コード 330000）
+  const JMA_OKAYAMA_FORECAST_URL =
+    "https://www.jma.go.jp/bosai/forecast/data/forecast/330000.json";
+
+
+  // P2P地震情報API（最近の地震履歴）
+  // ここではよく利用される形式の一例として使用
+  const P2P_EARTHQUAKE_URL =
+    "https://api.p2pquake.net/v2/history?codes=551&limit=3";
+
+
+  // ====== 状態変数 ======
+  let isVoiceChatActive = false;
+  let recognition = null;
+  let isListening = false;
+  let isSpeaking = false;
+
+
+  let learnedData = [];
+
+
+  // ====== DOM 取得 ======
+  const sphereEl = document.getElementById("sphere");
+  const ringEl = document.getElementById("ring");
+  const statusTextEl = document.getElementById("statusText");
+
+
+  const startVoiceBtn = document.getElementById("startVoiceBtn");
+  const stopVoiceBtn = document.getElementById("stopVoiceBtn");
+  const chatLogEl = document.getElementById("chatLog");
+  const textInputEl = document.getElementById("textInput");
+  const sendTextBtn = document.getElementById("sendTextBtn");
+
+
+  const devModeToggleBtn = document.getElementById("devModeToggleBtn");
+  const devLockedView = document.getElementById("devLockedView");
+  const devSection = document.getElementById("devSection");
+  const devLoginGroup = document.getElementById("devLoginGroup");
+  const devPasswordInput = document.getElementById("devPasswordInput");
+  const devLoginBtn = document.getElementById("devLoginBtn");
+  const devLoginMessage = document.getElementById("devLoginMessage");
+
+
+  const devMainContent = document.getElementById("devMainContent");
+  const learnKeyInput = document.getElementById("learnKeyInput");
+  const learnValueInput = document.getElementById("learnValueInput");
+  const learnOkBtn = document.getElementById("learnOkBtn");
+  const learnClearBtn = document.getElementById("learnClearBtn");
+  const learnStatus = document.getElementById("learnStatus");
+  const learnedListEl = document.getElementById("learnedList");
+  const learnedCountBadge = document.getElementById("learnedCountBadge");
+  const devDataPanel = document.getElementById("devDataPanel");
+  const showDataBtn = document.getElementById("showDataBtn");
+  const clearAllDataBtn = document.getElementById("clearAllDataBtn");
+  const devBackBtn = document.getElementById("devBackBtn");
+
+
+  // ====== ユーティリティ ======
+
+
+  function logMessage(sender, text) {
+    const msg = document.createElement("div");
+    msg.className = "message " + (sender === "user" ? "user" : "ai");
+
+
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = sender === "user" ? "あなた" : "AI";
+    msg.appendChild(label);
+
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    msg.appendChild(bubble);
+
+
+    chatLogEl.appendChild(msg);
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  }
+
+
+  function setVisualState(state) {
+    // state: "idle" | "listening" | "speaking" | "thinking"
+    sphereEl.classList.remove("listening", "speaking");
+    ringEl.classList.remove("listening", "speaking");
+
+
+    if (state === "idle") {
+      statusTextEl.textContent = "待機中";
+    } else if (state === "listening") {
+      sphereEl.classList.add("listening");
+      ringEl.classList.add("listening");
+      statusTextEl.textContent = "あなたの声を聞いています…";
+    } else if (state === "speaking") {
+      sphereEl.classList.add("speaking");
+      ringEl.classList.add("speaking");
+      statusTextEl.textContent = "AIが応答中…";
+    } else if (state === "thinking") {
+      statusTextEl.textContent = "考え中…";
+    }
+  }
+
+
+  function loadLearnedData() {
+    try {
+      const stored = localStorage.getItem("ai_learned_data");
+      if (stored) {
+        learnedData = JSON.parse(stored);
+      } else {
+        learnedData = [];
+      }
+    } catch (e) {
+      learnedData = [];
+    }
+    renderLearnedList();
+  }
+
+
+  function saveLearnedData() {
+    try {
+      localStorage.setItem("ai_learned_data", JSON.stringify(learnedData));
+    } catch (e) {
+      console.error("Failed to save learned data:", e);
+    }
+    renderLearnedList();
+  }
+
+
+  function renderLearnedList() {
+    learnedListEl.innerHTML = "";
+    if (!learnedData || learnedData.length === 0) {
+      learnedListEl.textContent = "学習データはまだありません。";
+      learnedCountBadge.textContent = "0件";
+      return;
+    }
+
+
+    learnedCountBadge.textContent = learnedData.length + "件";
+
+
+    learnedData.forEach((item, index) => {
+      const container = document.createElement("div");
+      container.className = "learned-item";
+
+
+      const header = document.createElement("div");
+      header.className = "learned-item-header";
+
+
+      const keyword = document.createElement("span");
+      keyword.className = "learned-item-keyword";
+      keyword.textContent = item.keyword;
+
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "削除";
+      deleteBtn.addEventListener("click", () => {
+        if (confirm("この学習データを削除しますか？")) {
+          learnedData.splice(index, 1);
+          saveLearnedData();
+        }
+      });
+
+
+      header.appendChild(keyword);
+      header.appendChild(deleteBtn);
+
+
+      const answer = document.createElement("div");
+      answer.className = "learned-item-answer";
+      answer.textContent = item.answer;
+
+
+      container.appendChild(header);
+      container.appendChild(answer);
+      learnedListEl.appendChild(container);
+    });
+  }
+
+
+  function findLearnedAnswer(query) {
+    if (!learnedData || learnedData.length === 0) return null;
+    const q = query.trim();
+    // 比較用にシンプルなマッチ
+    // 1. 完全一致
+    let item =
+      learnedData.find(d => d.keyword === q) ||
+      learnedData.find(d => d.keyword.replace(/[
+
+
+\[\]
+
+
+「」\s]/g, "") === q.replace(/[
+
+
+\[\]
+
+
+「」\s]/g, ""));
+    if (item) return item.answer;
+
+
+    // 2. 部分一致
+    item = learnedData.find(d => q.includes(d.keyword.replace(/[
+
+
+\[\]
+
+
+「」]/g, "")));
+    if (item) return item.answer;
+
+
+    return null;
+  }
+
+
+  // ====== API呼び出し ======
+
+
+  async function fetchWikipediaSummary(text) {
+    const trimmed = text.trim();
+    if (!trimmed) return "よく分かりませんでした。もう少し具体的に教えてください。";
+
+
+    // かっこや余計な記号をざっくり除去
+    let title = trimmed.replace(/とは$/g, "")
+      .replace(/って何[？?]?$/g, "")
+      .replace(/[？?。.]/g, "")
+      .trim();
+
+
+    if (!title) {
+      title = trimmed;
+    }
+
+
+    const url = WIKIPEDIA_SUMMARY_ENDPOINT + encodeURIComponent(title);
+
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error("Wikipedia API error");
+      }
+      const data = await res.json();
+      if (data.extract) {
+        return data.extract;
+      } else if (data.description) {
+        return data.description;
+      } else {
+        return "関連するWikipediaの説明が見つかりませんでした。別の聞き方を試してみてください。";
+      }
+    } catch (e) {
+      console.error(e);
+      return "Wikipediaから情報を取得できませんでした。あとでもう一度試してください。";
+    }
+  }
+
+
+  async function fetchOkayamaWeather() {
+    try {
+      const res = await fetch(JMA_OKAYAMA_FORECAST_URL);
+      if (!res.ok) throw new Error("JMA API error");
+
+
+      const data = await res.json();
+      // 基本的な今日の天気文を取り出す簡易実装
+      const areaSeries = data[0].timeSeries[0]; // timeDefines & areas
+      const area = areaSeries.areas[0];
+      const weatherText = area.weathers && area.weathers[0]
+        ? area.weathers[0]
+        : "天気情報を取得できませんでした。";
+
+
+      const tempsSeries = data[0].timeSeries.find(ts => ts.areas[0].temps);
+      let tempInfo = "";
+      if (tempsSeries) {
+        const tempsArea = tempsSeries.areas[0];
+        if (tempsArea.temps && tempsArea.temps.length > 0) {
+          tempInfo = ` 最高／最低気温の予測値：${tempsArea.temps.join(" ／ ")}℃ です。`;
+        }
+      }
+
+
+      return "岡山県の天気予報です。 " + weatherText + "。" + tempInfo;
+    } catch (e) {
+      console.error(e);
+      return "気象庁から天気情報を取得できませんでした。時間をおいて試してください。";
+    }
+  }
+
+
+  // P2P地震情報の簡易フォーマット
+  async function fetchEarthquakeInfo() {
+    try {
+      const res = await fetch(P2P_EARTHQUAKE_URL);
+      if (!res.ok) throw new Error("P2P API error");
+
+
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) {
+        return "最近の地震情報が取得できませんでした。";
+      }
+
+
+      const latest = data[0];
+      // P2Pのフォーマット（コード551）を想定したざっくりとした解釈
+      const time = latest.time || latest.originTime || "";
+      const maxScale = latest.maxScale != null
+        ? "最大震度は " + (latest.maxScale / 10).toFixed(1) + " 程度とされています。"
+        : "";
+      const place = latest.hypocenter && latest.hypocenter.name
+        ? latest.hypocenter.name
+        : "震源地は不明です";
+      const depth = latest.hypocenter && latest.hypocenter.depth
+        ? `深さは約 ${latest.hypocenter.depth} km と推定されています。`
+        : "";
+      const magnitude = latest.hypocenter && latest.hypocenter.magnitude != null
+        ? `マグニチュードは ${latest.hypocenter.magnitude} とされています。`
+        : "";
+
+
+      let msg = "最近の地震情報です。";
+      if (time) {
+        msg += `${time} 頃に、`;
+      }
+      msg += `${place} を震源とする地震が観測されました。`;
+      msg += (maxScale ? " " + maxScale : "");
+      msg += (depth ? " " + depth : "");
+      msg += (magnitude ? " " + magnitude : "");
+      return msg;
+    } catch (e) {
+      console.error(e);
+      return "P2P地震情報APIからデータを取得できませんでした。時間をおいて試してください。";
+    }
+  }
+
+
+  // ====== 発話（音声合成） ======
+  function speakText(text, callback) {
+    if (!("speechSynthesis" in window)) {
+      console.warn("Speech Synthesis not supported.");
+      if (callback) callback();
+      return;
+    }
+
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "ja-JP";
+    utter.rate = 1.0;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
+
+
+    utter.onstart = () => {
+      isSpeaking = true;
+      setVisualState("speaking");
+    };
+    utter.onend = () => {
+      isSpeaking = false;
+      if (isVoiceChatActive) {
+        setVisualState("listening");
+        startRecognition();
+      } else {
+        setVisualState("idle");
+      }
+      if (callback) callback();
+    };
+    utter.onerror = () => {
+      isSpeaking = false;
+      if (isVoiceChatActive) {
+        setVisualState("listening");
+        startRecognition();
+      } else {
+        setVisualState("idle");
+      }
+      if (callback) callback();
+    };
+
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  }
+
+
+  // ====== 音声認識 ======
+  function initRecognition() {
+    if (recognition) return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("このブラウザでは音声認識がサポートされていません。最新のChromeを使用してください。");
+      return;
+    }
+    recognition = new SpeechRecognition();
+    recognition.lang = "ja-JP";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+
+    recognition.onstart = () => {
+      isListening = true;
+      setVisualState("listening");
+    };
+
+
+    recognition.onend = () => {
+      isListening = false;
+      if (isVoiceChatActive && !isSpeaking) {
+        // 無音などで終了した場合も再開してあげる
+        setTimeout(() => {
+          if (isVoiceChatActive && !isSpeaking) {
+            startRecognition();
+          }
+        }, 400);
+      } else if (!isVoiceChatActive && !isSpeaking) {
+        setVisualState("idle");
+      }
+    };
+
+
+    recognition.onerror = (event) => {
+      console.error("Recognition error:", event.error);
+      isListening = false;
+      if (isVoiceChatActive && !isSpeaking) {
+        setTimeout(() => {
+          if (isVoiceChatActive && !isSpeaking) {
+            startRecognition();
+          }
+        }, 700);
+      } else {
+        setVisualState("idle");
+      }
+    };
+
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      if (!transcript) return;
+
+
+      logMessage("user", transcript);
+      handleUserQuery(transcript);
+    };
+  }
+
+
+  function startRecognition() {
+    if (!recognition) {
+      initRecognition();
+    }
+    if (!recognition) return;
+    try {
+      recognition.start();
+    } catch (e) {
+      // 連続startで例外が出ることがあるので握りつぶす
+    }
+  }
+
+
+  function stopRecognition() {
+    if (!recognition) return;
+    try {
+      recognition.stop();
+    } catch (e) {}
+  }
+
+
+  // ====== ユーザー入力の解釈 ======
+  async function handleUserQuery(text) {
+    setVisualState("thinking");
+
+
+    // 1. 学習データ優先
+    const learnedAnswer = findLearnedAnswer(text);
+    if (learnedAnswer) {
+      logMessage("ai", learnedAnswer);
+      if (isVoiceChatActive) {
+        speakText(learnedAnswer);
+      }
+      return;
+    }
+
+
+    // 2. 天気か？（岡山県）
+    const lower = text.toLowerCase();
+    const isWeather =
+      text.includes("天気") ||
+      text.includes("てんき") ||
+      text.includes("気象") ||
+      text.includes("予報") ||
+      text.includes("天候");
+    if (isWeather) {
+      const reply = await fetchOkayamaWeather();
+      logMessage("ai", reply);
+      if (isVoiceChatActive) {
+        speakText(reply);
+      }
+      return;
+    }
+
+
+    // 3. 地震情報か？
+    const isEarthquake =
+      text.includes("地震") ||
+      text.includes("じしん") ||
+      text.includes("震度") ||
+      text.includes("揺れ");
+    if (isEarthquake) {
+      const reply = await fetchEarthquakeInfo();
+      logMessage("ai", reply);
+      if (isVoiceChatActive) {
+        speakText(reply);
+      }
+      return;
+    }
+
+
+    // 4. その他 → Wikipedia
+    const wikiReply = await fetchWikipediaSummary(text);
+    logMessage("ai", wikiReply);
+    if (isVoiceChatActive) {
+      speakText(wikiReply);
+    }
+  }
+
+
+  // ====== ボイスチャット開始／停止 ======
+  startVoiceBtn.addEventListener("click", () => {
+    if (isVoiceChatActive) return;
+    isVoiceChatActive = true;
+    startVoiceBtn.disabled = true;
+    stopVoiceBtn.disabled = false;
+
+
+    // 最初にAIから挨拶
+    const greeting = "こんにちは。ボイスチャットを始めます。何でも話しかけてください。";
+    logMessage("ai", greeting);
+    speakText(greeting, () => {
+      if (isVoiceChatActive) {
+        setTimeout(() => {
+          if (isVoiceChatActive && !isListening) {
+            startRecognition();
+          }
+        }, 300);
+      }
+    });
+  });
+
+
+  stopVoiceBtn.addEventListener("click", () => {
+    if (!isVoiceChatActive) return;
+    isVoiceChatActive = false;
+    startVoiceBtn.disabled = false;
+    stopVoiceBtn.disabled = true;
+
+
+    stopRecognition();
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setVisualState("idle");
+  });
+
+
+  // ====== テキスト入力 ======
+  sendTextBtn.addEventListener("click", () => {
+    const text = textInputEl.value.trim();
+    if (!text) return;
+    textInputEl.value = "";
+    logMessage("user", text);
+    handleUserQuery(text);
+  });
+
+
+  textInputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      sendTextBtn.click();
+    }
+  });
+
+
+  // ====== 開発者モード ======
+
+
+  let devModeVisible = false;
+  let devLoggedIn = false;
+
+
+  function showDevSection(show) {
+    devModeVisible = show;
+    if (show) {
+      devLockedView.style.display = "none";
+      devSection.classList.add("active");
+    } else {
+      devLockedView.style.display = "block";
+      devSection.classList.remove("active");
+    }
+  }
+
+
+  devModeToggleBtn.addEventListener("click", () => {
+    // 現在表示されていない場合 → 表示
+    showDevSection(!devModeVisible);
+  });
+
+
+  devLoginBtn.addEventListener("click", () => {
+    const inputId = devPasswordInput.value;
+    if (inputId === ADMIN_ID) {
+      devLoggedIn = true;
+      devLoginMessage.textContent = "認証に成功しました。学習モードが有効です。";
+      devLoginMessage.className = "small dev-ok";
+      devLoginGroup.style.display = "none";
+      devMainContent.style.display = "flex";
+      loadLearnedData();
+    } else {
+      devLoggedIn = false;
+      devLoginMessage.textContent = "管理者IDが違います。";
+      devLoginMessage.className = "small dev-error";
+    }
+  });
+
+
+  devBackBtn.addEventListener("click", () => {
+    // 使用モードに戻る
+    showDevSection(false);
+  });
+
+
+  // 学習OKボタン
+  learnOkBtn.addEventListener("click", () => {
+    const key = learnKeyInput.value.trim();
+    const value = learnValueInput.value.trim();
+    if (!key || !value) {
+      learnStatus.textContent = "キーワードと説明文の両方を入力してください。";
+      learnStatus.className = "small dev-error";
+      return;
+    }
+
+
+    // 既存があれば上書き
+    const existingIndex = learnedData.findIndex(d => d.keyword === key);
+    if (existingIndex >= 0) {
+      learnedData[existingIndex].answer = value;
+    } else {
+      learnedData.push({ keyword: key, answer: value });
+    }
+    saveLearnedData();
+    learnStatus.textContent = "学習しました。AIはこの情報を優先的に使います。";
+    learnStatus.className = "small dev-ok";
+  });
+
+
+  learnClearBtn.addEventListener("click", () => {
+    learnKeyInput.value = "";
+    learnValueInput.value = "";
+    learnStatus.textContent = "";
+  });
+
+
+  showDataBtn.addEventListener("click", () => {
+    const isActive = devDataPanel.classList.contains("active");
+    if (isActive) {
+      devDataPanel.classList.remove("active");
+    } else {
+      devDataPanel.classList.add("active");
+    }
+  });
+
+
+  clearAllDataBtn.addEventListener("click", () => {
+    if (!confirm("すべての学習データを削除しますか？この操作は取り消せません。")) {
+      return;
+    }
+    learnedData = [];
+    saveLearnedData();
+  });
+
+
+  // ====== 初期化 ======
+  window.addEventListener("load", () => {
+    setVisualState("idle");
+    loadLearnedData();
+  });
+</script>
+</body>
+</html>
